@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kongyo CSS - 画像→Pure CSS 変換</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Meiryo", sans-serif;
+    background: #0f0f13;
+    color: #e0e0e0;
+    min-height: 100vh;
+    line-height: 1.6;
+  }
+  .container {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 2rem 1.5rem;
+  }
+  h1 {
+    font-size: 2rem;
+    font-weight: 700;
+    background: linear-gradient(90deg, #6ee7b7, #3b82f6);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 0.25rem;
+  }
+  .subtitle {
+    color: #888;
+    font-size: 0.9rem;
+    margin-bottom: 2rem;
+  }
+  .drop-zone {
+    border: 2px dashed #444;
+    border-radius: 12px;
+    padding: 3rem 2rem;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+    margin-bottom: 1.5rem;
+  }
+  .drop-zone:hover, .drop-zone.drag-over {
+    border-color: #6ee7b7;
+    background: rgba(110, 231, 183, 0.05);
+  }
+  .drop-zone p { color: #aaa; font-size: 1rem; }
+  .drop-zone .icon { font-size: 2.5rem; margin-bottom: 0.5rem; display: block; }
+  input[type="file"] { display: none; }
+
+  .controls {
+    display: flex;
+    gap: 1.5rem;
+    flex-wrap: wrap;
+    margin-bottom: 1.5rem;
+    align-items: end;
+  }
+  .control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+  }
+  .control-group label {
+    font-size: 0.8rem;
+    color: #999;
+  }
+  .control-group input[type="number"] {
+    background: #1a1a24;
+    border: 1px solid #333;
+    border-radius: 6px;
+    color: #e0e0e0;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.95rem;
+    width: 120px;
+  }
+  .control-group input[type="number"]:focus {
+    outline: none;
+    border-color: #6ee7b7;
+  }
+
+  button {
+    padding: 0.6rem 1.5rem;
+    border: none;
+    border-radius: 6px;
+    font-size: 0.95rem;
+    cursor: pointer;
+    font-weight: 600;
+    transition: opacity 0.2s;
+  }
+  button:hover { opacity: 0.85; }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .btn-convert {
+    background: linear-gradient(135deg, #6ee7b7, #3b82f6);
+    color: #000;
+  }
+  .btn-secondary {
+    background: #2a2a3a;
+    color: #e0e0e0;
+    border: 1px solid #444;
+  }
+
+  .status {
+    margin: 1rem 0;
+    padding: 0.75rem 1rem;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    display: none;
+  }
+  .status.info { display: block; background: #1a2332; border: 1px solid #1e3a5f; color: #7db8f0; }
+  .status.success { display: block; background: #1a3328; border: 1px solid #1e5f3a; color: #6ee7b7; }
+  .status.error { display: block; background: #331a1a; border: 1px solid #5f1e1e; color: #f07d7d; }
+
+  .preview-section {
+    margin-top: 2rem;
+    display: none;
+  }
+  .preview-section.visible { display: block; }
+  .preview-section h2 {
+    font-size: 1.1rem;
+    font-weight: 600;
+    margin-bottom: 1rem;
+    color: #ccc;
+  }
+  .preview-row {
+    display: flex;
+    gap: 2rem;
+    flex-wrap: wrap;
+    margin-bottom: 1.5rem;
+  }
+  .preview-box {
+    flex: 1;
+    min-width: 280px;
+  }
+  .preview-box h3 {
+    font-size: 0.85rem;
+    color: #888;
+    margin-bottom: 0.5rem;
+  }
+  .preview-frame {
+    background: #1a1a24;
+    border: 1px solid #333;
+    border-radius: 8px;
+    padding: 1rem;
+    overflow: auto;
+    max-height: 500px;
+  }
+  .preview-frame img, .preview-frame > div {
+    display: block;
+    max-width: 100%;
+    image-rendering: pixelated;
+  }
+
+  .output-area {
+    margin-top: 1rem;
+  }
+  .output-area textarea {
+    width: 100%;
+    height: 200px;
+    background: #1a1a24;
+    border: 1px solid #333;
+    border-radius: 8px;
+    color: #c0c0c0;
+    font-family: "SF Mono", "Consolas", "Monaco", monospace;
+    font-size: 0.8rem;
+    padding: 1rem;
+    resize: vertical;
+  }
+  .output-area textarea:focus { outline: none; border-color: #6ee7b7; }
+
+  .output-actions {
+    display: flex;
+    gap: 0.75rem;
+    margin-top: 0.75rem;
+  }
+
+  .stats {
+    font-size: 0.85rem;
+    color: #888;
+    margin-top: 0.5rem;
+  }
+
+  .info-section {
+    margin-top: 3rem;
+    padding-top: 2rem;
+    border-top: 1px solid #222;
+  }
+  .info-section h2 {
+    font-size: 1.1rem;
+    font-weight: 600;
+    margin-bottom: 0.75rem;
+    color: #ccc;
+  }
+  .info-section p, .info-section li {
+    font-size: 0.9rem;
+    color: #999;
+    margin-bottom: 0.5rem;
+  }
+  .info-section ul { padding-left: 1.5rem; }
+  .info-section code {
+    background: #1a1a24;
+    padding: 0.15rem 0.4rem;
+    border-radius: 3px;
+    font-size: 0.85rem;
+    color: #6ee7b7;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Kongyo CSS</h1>
+  <p class="subtitle">画像をPure CSSのグラデーションに変換 — JavaScript不要で表示可能なHTML出力</p>
+
+  <div class="drop-zone" id="dropZone">
+    <span class="icon">🖼</span>
+    <p>画像をドラッグ＆ドロップ、またはクリックして選択</p>
+    <p style="font-size:0.8rem;color:#666;margin-top:0.5rem">PNG / JPEG / WebP / BMP 対応</p>
+    <input type="file" id="fileInput" accept="image/*">
+  </div>
+
+  <div class="controls">
+    <div class="control-group">
+      <label for="maxWidth">最大幅 (px)</label>
+      <input type="number" id="maxWidth" value="64" min="1" max="1024" step="1">
+    </div>
+    <div class="control-group">
+      <label for="tolerance">色差許容値</label>
+      <input type="number" id="tolerance" value="0" min="0" max="128" step="1">
+    </div>
+    <button class="btn-convert" id="convertBtn" disabled>変換する</button>
+  </div>
+
+  <div class="status" id="status"></div>
+
+  <div class="preview-section" id="previewSection">
+    <h2>プレビュー</h2>
+    <div class="preview-row">
+      <div class="preview-box">
+        <h3>元画像（リサイズ後）</h3>
+        <div class="preview-frame" id="originalPreview"></div>
+      </div>
+      <div class="preview-box">
+        <h3>CSS出力</h3>
+        <div class="preview-frame" id="cssPreview"></div>
+      </div>
+    </div>
+
+    <div class="output-area">
+      <h3 style="font-size:0.85rem;color:#888;margin-bottom:0.5rem">生成コード</h3>
+      <textarea id="outputCode" readonly></textarea>
+      <div class="stats" id="stats"></div>
+      <div class="output-actions">
+        <button class="btn-secondary" id="copyBtn">コピー</button>
+        <button class="btn-secondary" id="downloadBtn">ダウンロード</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="info-section">
+    <h2>使い方</h2>
+    <ul>
+      <li>画像を選択し「変換する」をクリック</li>
+      <li><strong>最大幅</strong>: 画像を指定幅にリサイズ（小さいほど軽量）</li>
+      <li><strong>色差許容値</strong>: 0 = ピクセル完全再現、値を上げるとグラデーションが滑らかになりサイズ削減</li>
+      <li>出力は単一の <code>&lt;div&gt;</code> タグ — CSSグラデーションのみで画像を表現</li>
+    </ul>
+    <h2 style="margin-top:1.5rem">制約</h2>
+    <ul>
+      <li><code>url()</code>、<code>@keyframes</code>、<code>&lt;style&gt;</code>タグ、JavaScript は一切使用しません</li>
+      <li>出力はインラインスタイルのみの純粋なHTML</li>
+      <li>MediaWikiなどCSS制限環境でもそのまま貼り付け可能</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+(function() {
+  "use strict";
+
+  const HEX_TO_NAME = new Map([
+    ["#ff0000","red"],["#d2b48c","tan"],["#ffd700","gold"],["#cd853f","peru"],
+    ["#ffc0cb","pink"],["#dda0dd","plum"],["#808080","gray"],["#000080","navy"],
+    ["#008080","teal"],["#fffafa","snow"],["#ff7f50","coral"],["#f0e68c","khaki"],
+    ["#f5deb3","wheat"],["#fffff0","ivory"],["#faf0e6","linen"],["#f5f5dc","beige"],
+    ["#808000","olive"],["#f0ffff","azure"],["#a52a2a","brown"],["#008000","green"],
+    ["#ffe4c4","bisque"],["#a0522d","sienna"],["#da70d6","orchid"],["#fa8072","salmon"],
+    ["#ee82ee","violet"],["#ff6347","tomato"],["#800000","maroon"],["#ffa500","orange"],
+    ["#c0c0c0","silver"],["#800080","purple"],["#4b0082","indigo"]
+  ]);
+
+  const hexCache = new Map();
+
+  function toHex2(n) {
+    return n.toString(16).padStart(2, "0");
+  }
+
+  function rgbToCompressedColor(r, g, b) {
+    const key = (r << 16) | (g << 8) | b;
+    const cached = hexCache.get(key);
+    if (cached) return cached;
+
+    const hex = "#" + toHex2(r) + toHex2(g) + toHex2(b);
+    const named = HEX_TO_NAME.get(hex);
+    if (named) { hexCache.set(key, named); return named; }
+
+    if (hex[1] === hex[2] && hex[3] === hex[4] && hex[5] === hex[6]) {
+      const short = "#" + hex[1] + hex[3] + hex[5];
+      hexCache.set(key, short);
+      return short;
+    }
+
+    hexCache.set(key, hex);
+    return hex;
+  }
+
+  function buildRowRuns(row) {
+    if (row.length === 0) return [];
+    const runs = [];
+    let runColor = rgbToCompressedColor(row[0].r, row[0].g, row[0].b);
+    let runStart = 0;
+
+    for (let i = 1; i <= row.length; i++) {
+      const color = i < row.length
+        ? rgbToCompressedColor(row[i].r, row[i].g, row[i].b)
+        : null;
+      if (color !== runColor) {
+        runs.push({ color: runColor, start: runStart, end: i });
+        if (i < row.length) { runColor = color; runStart = i; }
+      }
+    }
+    return runs;
+  }
+
+  function runsToHardGradient(runs) {
+    if (runs.length === 1) {
+      const c = runs[0].color;
+      return "linear-gradient(" + c + "," + c + ")";
+    }
+    const stops = [];
+    for (let i = 0; i < runs.length; i++) {
+      const run = runs[i];
+      if (i === 0) stops.push(run.color + " " + run.end + "px");
+      else if (i === runs.length - 1) stops.push(run.color + " 0");
+      else stops.push(run.color + " 0 " + run.end + "px");
+    }
+    return "linear-gradient(90deg," + stops.join(",") + ")";
+  }
+
+  function canLinearApproximate(row, start, end, tolerance) {
+    if (end - start <= 1) return true;
+    const sc = row[start], ec = row[end], span = end - start;
+    for (let j = start + 1; j < end; j++) {
+      const t = (j - start) / span;
+      const er = sc.r + (ec.r - sc.r) * t;
+      const eg = sc.g + (ec.g - sc.g) * t;
+      const eb = sc.b + (ec.b - sc.b) * t;
+      if (Math.abs(er - row[j].r) > tolerance ||
+          Math.abs(eg - row[j].g) > tolerance ||
+          Math.abs(eb - row[j].b) > tolerance) return false;
+    }
+    return true;
+  }
+
+  function findOptimalStops(row, tolerance) {
+    if (row.length <= 2) return row.length === 1 ? [0] : [0, row.length - 1];
+    const stops = [0];
+    let segStart = 0;
+    for (let candidate = 2; candidate < row.length; candidate++) {
+      if (!canLinearApproximate(row, segStart, candidate, tolerance)) {
+        stops.push(candidate - 1);
+        segStart = candidate - 1;
+      }
+    }
+    if (stops[stops.length - 1] !== row.length - 1) stops.push(row.length - 1);
+    return stops;
+  }
+
+  function stopsToSmoothGradient(row, stops) {
+    const colors = stops.map(pos => rgbToCompressedColor(row[pos].r, row[pos].g, row[pos].b));
+    if (colors.every(c => c === colors[0])) {
+      return "linear-gradient(" + colors[0] + "," + colors[0] + ")";
+    }
+    const lastIdx = row.length - 1;
+    const parts = [];
+    for (let i = 0; i < stops.length; i++) {
+      const pos = stops[i], color = colors[i];
+      if (i === 0 && pos === 0) parts.push(color);
+      else if (i === stops.length - 1 && pos === lastIdx) parts.push(color);
+      else parts.push(color + " " + pos + "px");
+    }
+    return "linear-gradient(90deg," + parts.join(",") + ")";
+  }
+
+  function buildRowGradient(row, tolerance) {
+    if (tolerance === 0) {
+      const runs = buildRowRuns(row);
+      return {
+        gradient: runsToHardGradient(runs),
+        isSolid: runs.length === 1,
+        solidColor: runs.length === 1 ? runs[0].color : null
+      };
+    }
+    const stops = findOptimalStops(row, tolerance);
+    const firstColor = rgbToCompressedColor(row[stops[0]].r, row[stops[0]].g, row[stops[0]].b);
+    const allSame = stops.every(s => rgbToCompressedColor(row[s].r, row[s].g, row[s].b) === firstColor);
+    return {
+      gradient: stopsToSmoothGradient(row, stops),
+      isSolid: allSame,
+      solidColor: allSame ? firstColor : null
+    };
+  }
+
+  function findDominantColor(pixels) {
+    const colorCount = new Map();
+    for (const row of pixels) {
+      for (const pixel of row) {
+        const color = rgbToCompressedColor(pixel.r, pixel.g, pixel.b);
+        colorCount.set(color, (colorCount.get(color) || 0) + 1);
+      }
+    }
+    let maxCount = 0, dominant = "#000";
+    for (const [color, count] of colorCount) {
+      if (count > maxCount) { maxCount = count; dominant = color; }
+    }
+    return dominant;
+  }
+
+  function assembleCSS(width, height, pixels, tolerance) {
+    const bgColor = findDominantColor(pixels);
+    const gradients = [], positions = [];
+
+    for (let y = 0; y < height; y++) {
+      const result = buildRowGradient(pixels[y], tolerance);
+      if (result.isSolid && result.solidColor === bgColor) continue;
+      gradients.push(result.gradient);
+      positions.push(y === 0 ? "0 0" : "0 " + y + "px");
+    }
+
+    const parts = [
+      "width:" + width + "px",
+      "height:" + height + "px",
+      "background-color:" + bgColor,
+      "background-image:" + gradients.join(","),
+      "background-size:100% 1px",
+      "background-position:" + positions.join(","),
+      "background-repeat:no-repeat"
+    ];
+    return '<div style="' + parts.join(";") + '"></div>';
+  }
+
+  function readImageFromFile(file, maxWidth) {
+    return new Promise(function(resolve, reject) {
+      const img = new Image();
+      img.onload = function() {
+        let w = img.naturalWidth, h = img.naturalHeight;
+        if (maxWidth && w > maxWidth) {
+          h = Math.round(h * maxWidth / w);
+          w = maxWidth;
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        ctx.imageSmoothingEnabled = (maxWidth && img.naturalWidth > maxWidth);
+        ctx.drawImage(img, 0, 0, w, h);
+        const imgData = ctx.getImageData(0, 0, w, h);
+        const pixels = [];
+        for (let y = 0; y < h; y++) {
+          const row = [];
+          for (let x = 0; x < w; x++) {
+            const idx = (y * w + x) * 4;
+            row.push({ r: imgData.data[idx], g: imgData.data[idx+1], b: imgData.data[idx+2] });
+          }
+          pixels.push(row);
+        }
+        resolve({ width: w, height: h, pixels: pixels, canvas: canvas });
+      };
+      img.onerror = function() { reject(new Error("画像の読み込みに失敗しました")); };
+      img.src = URL.createObjectURL(file);
+    });
+  }
+
+  const dropZone = document.getElementById("dropZone");
+  const fileInput = document.getElementById("fileInput");
+  const convertBtn = document.getElementById("convertBtn");
+  const statusEl = document.getElementById("status");
+  const previewSection = document.getElementById("previewSection");
+  const originalPreview = document.getElementById("originalPreview");
+  const cssPreview = document.getElementById("cssPreview");
+  const outputCode = document.getElementById("outputCode");
+  const statsEl = document.getElementById("stats");
+  const copyBtn = document.getElementById("copyBtn");
+  const downloadBtn = document.getElementById("downloadBtn");
+
+  let currentFile = null;
+
+  dropZone.addEventListener("click", function() { fileInput.click(); });
+  dropZone.addEventListener("dragover", function(e) {
+    e.preventDefault();
+    dropZone.classList.add("drag-over");
+  });
+  dropZone.addEventListener("dragleave", function() {
+    dropZone.classList.remove("drag-over");
+  });
+  dropZone.addEventListener("drop", function(e) {
+    e.preventDefault();
+    dropZone.classList.remove("drag-over");
+    if (e.dataTransfer.files.length > 0) {
+      currentFile = e.dataTransfer.files[0];
+      onFileSelected();
+    }
+  });
+  fileInput.addEventListener("change", function() {
+    if (fileInput.files.length > 0) {
+      currentFile = fileInput.files[0];
+      onFileSelected();
+    }
+  });
+
+  function onFileSelected() {
+    convertBtn.disabled = false;
+    setStatus("info", "「" + currentFile.name + "」を選択しました。「変換する」をクリックしてください。");
+  }
+
+  function setStatus(type, msg) {
+    statusEl.className = "status " + type;
+    statusEl.textContent = msg;
+  }
+
+  convertBtn.addEventListener("click", async function() {
+    if (!currentFile) return;
+    convertBtn.disabled = true;
+    setStatus("info", "変換中...");
+    previewSection.classList.remove("visible");
+
+    try {
+      const maxWidth = parseInt(document.getElementById("maxWidth").value, 10) || undefined;
+      const tolerance = parseInt(document.getElementById("tolerance").value, 10) || 0;
+
+      const t0 = performance.now();
+      const imageData = await readImageFromFile(currentFile, maxWidth);
+      const css = assembleCSS(imageData.width, imageData.height, imageData.pixels, tolerance);
+      const elapsed = ((performance.now() - t0) / 1000).toFixed(2);
+
+      originalPreview.innerHTML = "";
+      imageData.canvas.style.maxWidth = "100%";
+      imageData.canvas.style.imageRendering = "pixelated";
+      originalPreview.appendChild(imageData.canvas);
+
+      cssPreview.innerHTML = css;
+
+      outputCode.value = css;
+      const sizeKB = (css.length / 1024).toFixed(1);
+      statsEl.textContent =
+        imageData.width + "x" + imageData.height + "px | " +
+        sizeKB + " KB (" + css.length.toLocaleString() + "文字) | " +
+        elapsed + "秒";
+
+      previewSection.classList.add("visible");
+      setStatus("success", "変換完了！");
+    } catch (err) {
+      setStatus("error", "エラー: " + err.message);
+    } finally {
+      convertBtn.disabled = false;
+    }
+  });
+
+  copyBtn.addEventListener("click", function() {
+    navigator.clipboard.writeText(outputCode.value).then(function() {
+      copyBtn.textContent = "コピー完了!";
+      setTimeout(function() { copyBtn.textContent = "コピー"; }, 1500);
+    });
+  });
+
+  downloadBtn.addEventListener("click", function() {
+    const blob = new Blob([outputCode.value], { type: "text/html;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "kongyo-output.html";
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+})();
+</script>
+</body>
+</html>
